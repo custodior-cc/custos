@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Custos Mensais</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;background:#0d0d1a;font-family:'DM Mono',monospace;color:#fff;padding:32px 16px 60px;display:flex;flex-direction:column;align-items:center}
+h1{font-family:'Playfair Display',serif;font-size:clamp(26px,5vw,44px);background:linear-gradient(135deg,#fff 40%,#555);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-1px;line-height:1.1}
+.cbtn{cursor:pointer;transition:transform 0.18s;border:none;background:none;font-family:'DM Mono',monospace;color:inherit}
+.cbtn:hover{transform:translateY(-2px)}
+.item-row{cursor:pointer;transition:background 0.15s;border-radius:7px;padding:6px 8px;margin:2px -8px;display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.item-row:hover{background:rgba(255,255,255,0.05)}
+#donut-wrap{width:100%;max-width:500px;height:360px;margin-top:20px;position:relative}
+#donut-svg{width:100%;height:100%}
+#center-label{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:170px}
+#sel-bar{width:100%;max-width:780px;border-radius:12px;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;transition:all 0.2s}
+#cards-grid{width:100%;max-width:780px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+.card{border-radius:12px;padding:14px 18px;transition:all 0.2s}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px}
+.checkbox{width:14px;height:14px;border-radius:4px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.15s}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+path.slice{transition:opacity 0.35s ease,stroke-width 0.2s;cursor:pointer}
+#fgts-panel{width:100%;max-width:780px;border-radius:12px;padding:16px 18px;margin-bottom:16px;background:rgba(241,196,15,0.05);border:1px solid rgba(241,196,15,0.2);transition:all 0.3s}
+#fgts-panel.collapsed #fgts-body{display:none}
+.fgts-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:5px 0;font-size:11px;flex-wrap:wrap}
+.fgts-name{opacity:0.7;min-width:160px}
+.fgts-controls{display:flex;align-items:center;gap:8px}
+.fgts-input{background:rgba(255,255,255,0.07);border:1px solid rgba(241,196,15,0.3);border-radius:6px;color:#fff;font-family:'DM Mono',monospace;font-size:11px;padding:4px 8px;width:62px;text-align:right;outline:none;transition:border 0.15s}
+.fgts-input:focus{border-color:rgba(241,196,15,0.7)}
+.fgts-result{font-size:11px;color:rgba(241,196,15,0.8);min-width:80px;text-align:right}
+#fgts-total-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid rgba(241,196,15,0.15);font-size:12px}
+.fgts-badge{font-size:9px;letter-spacing:1px;padding:2px 7px;border-radius:8px;background:rgba(241,196,15,0.15);color:rgba(241,196,15,0.9);margin-left:6px;vertical-align:middle}
+</style>
+</head>
+<body>
+
+<div style="text-align:center;margin-bottom:4px">
+  <div style="font-size:10px;letter-spacing:4px;opacity:0.3;margin-bottom:8px;text-transform:uppercase">Gestão Financeira</div>
+  <h1>Custos Mensais</h1>
+  <div id="total-label" style="margin-top:6px;font-size:12px;opacity:0.4"></div>
+</div>
+
+<div id="filter-btns" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:20px"></div>
+
+<div id="donut-wrap">
+  <svg id="donut-svg" viewBox="0 0 500 360" xmlns="http://www.w3.org/2000/svg"></svg>
+  <div id="center-label"></div>
+</div>
+
+<!-- FGTS Panel -->
+<div id="fgts-panel" class="collapsed">
+  <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" id="fgts-toggle">
+    <div style="font-size:11px;letter-spacing:2px;color:rgba(241,196,15,0.8)">
+      ⚠ FGTS
+      <span style="font-size:10px;opacity:0.5;letter-spacing:0;margin-left:8px">clique para configurar</span>
+    </div>
+    <div id="fgts-summary" style="font-size:12px;color:rgba(241,196,15,0.6)"></div>
+  </div>
+  <div id="fgts-body" style="margin-top:14px">
+    <div id="fgts-rows"></div>
+    <div id="fgts-total-row">
+      <span style="opacity:0.5;font-size:11px">Total FGTS estimado</span>
+      <span id="fgts-grand-total" style="font-weight:600;color:rgba(241,196,15,0.9)"></span>
+    </div>
+    <div style="margin-top:10px;font-size:10px;opacity:0.3;line-height:1.5">
+      * O FGTS padrão CLT é 8%. Proprietários (Marcos e Eliane) podem ter regime diferente — ajuste conforme necessário.
+    </div>
+  </div>
+</div>
+
+<div id="sel-bar">
+  <div id="sel-info"></div>
+  <div style="display:flex;gap:8px">
+    <button class="cbtn" id="btn-all" style="padding:5px 12px;border-radius:16px;font-size:10px;letter-spacing:1px;color:rgba(255,255,255,0.6);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.13)">Selecionar tudo</button>
+    <button class="cbtn" id="btn-clear" style="padding:5px 12px;border-radius:16px;font-size:10px;letter-spacing:1px;color:#ff6b6b;background:rgba(255,107,107,0.1);border:1px solid rgba(255,107,107,0.27);display:none">Limpar</button>
+  </div>
+</div>
+
+<div id="cards-grid"></div>
+
+<div style="margin-top:24px;font-size:10px;opacity:0.15;letter-spacing:2px;text-align:center">
+  * PERIÓDICOS CONVERTIDOS EM MENSAIS · MARCOS/ELIANE EM ADMINISTRATIVO (A CONFIRMAR) · ⚠ FGTS NÃO INCLUSO — VALORES FORNECIDOS PELA PRÓPRIA EQUIPE SEM ENCARGOS
+</div>
+
+<script>
+const CENTERS = {
+  estrutura: { label:"Estrutura",      emoji:"🏢", color:"#e67e22", shades:["#e67e22","#f39c12","#d4850a","#c47a0a","#b8730d","#a86a0c"] },
+  admin:     { label:"Administrativo", emoji:"📋", color:"#8e44ad", shades:["#8e44ad","#9b59b6","#a569bd","#b07cc6","#c39bd3","#d2b4de","#e8daef"] },
+  servicos:  { label:"Serviços",       emoji:"🔧", color:"#2980b9", shades:["#2980b9","#3498db"] },
+  salvador:  { label:"Salvador",       emoji:"🚗", color:"#e74c3c", shades:["#e74c3c","#c0392b"] },
+  vendas:    { label:"Vendas",         emoji:"🛒", color:"#27ae60", shades:["#27ae60"] },
+};
+
+const RAW = [
+  {name:"Aluguel",              value:2200.00, center:"estrutura"},
+  {name:"Luz",                  value:1636.95, center:"estrutura"},
+  {name:"Internet",             value:134.24,  center:"estrutura"},
+  {name:"Seguros",              value:226.62,  center:"estrutura"},
+  {name:"Produtos de Limpeza",  value:450.00,  center:"estrutura"},
+  {name:"Café / Água / Gás",    value:231.00,  center:"estrutura"},
+  {name:"Marcos (proprietário)",value:7008.91, center:"servicos", fgts:true},
+  {name:"Eliane (proprietária)",value:3242.00, center:"admin"},
+  {name:"Erika (Financeiro)",   value:3247.00, center:"admin", fgts:true},
+  {name:"Estag. 1 (Admin/Mkt)", value:1130.00, center:"admin"},
+  {name:"Contabilidade",        value:1400.00, center:"admin"},
+  {name:"Equipamentos Escritório",value:86.67, center:"admin"},
+  {name:"Software do Sistema",  value:13.33,   center:"admin"},
+  {name:"Hospedagem & Domínio", value:19.37,   center:"admin"},
+  {name:"E-mails Corporativos", value:122.70,  center:"admin"},
+  {name:"2 Técnicos da Oficina",value:4950.00, center:"servicos", fgts:true},
+  {name:"Motorista",            value:2000.00, center:"salvador"},
+  {name:"Combustível",          value:2000.00, center:"salvador"},
+  {name:"Estag. 2 (Comercial)", value:500.00,  center:"vendas"},
+];
+
+// FGTS state: pct per item (keyed by name)
+const fgtsPct = {};
+RAW.filter(d => d.fgts).forEach(d => { fgtsPct[d.name] = 8; }); // default 8%
+
+let fgtsPanelOpen = false;
+
+// Assign colors
+const cidx = {};
+const DATA = RAW.map(item => {
+  const c = item.center;
+  if (!cidx[c]) cidx[c] = 0;
+  const color = CENTERS[c].shades[cidx[c] % CENTERS[c].shades.length];
+  cidx[c]++;
+  return {...item, color};
+});
+
+const fmt = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const pct = (v,b) => ((v/b)*100).toFixed(1)+"%";
+
+function getEffectiveValue(item) {
+  if (!item.fgts) return item.value;
+  const p = parseFloat(fgtsPct[item.name]) || 0;
+  return item.value * (1 + p / 100);
+}
+
+function computeTotals() {
+  const total = DATA.reduce((s,d) => s + getEffectiveValue(d), 0);
+  const centerTotals = {};
+  Object.keys(CENTERS).forEach(k => {
+    centerTotals[k] = DATA.filter(d=>d.center===k).reduce((s,d)=>s+getEffectiveValue(d),0);
+  });
+  return { total, centerTotals };
+}
+
+// State
+let selected = new Set();
+let filterCenter = null;
+let hoverIdx = null;
+
+// ─── SVG Donut ───────────────────────────────────────────────
+const SVG_NS = "http://www.w3.org/2000/svg";
+const CX=250, CY=180, INNER=105, OUTER=165, PAD=1.5;
+const svg = document.getElementById("donut-svg");
+
+function polarToXY(angle, r){
+  const rad = (angle - 90) * Math.PI / 180;
+  return [CX + r*Math.cos(rad), CY + r*Math.sin(rad)];
+}
+function slicePath(startAngle, endAngle, inner, outer){
+  const large = endAngle - startAngle > 180 ? 1 : 0;
+  const [x1,y1] = polarToXY(startAngle, outer);
+  const [x2,y2] = polarToXY(endAngle,   outer);
+  const [x3,y3] = polarToXY(endAngle,   inner);
+  const [x4,y4] = polarToXY(startAngle, inner);
+  return `M${x1},${y1} A${outer},${outer},0,${large},1,${x2},${y2} L${x3},${y3} A${inner},${inner},0,${large},0,${x4},${y4} Z`;
+}
+
+// Paths are created once; angles are recomputed on each render (FGTS changes values)
+let slicePathEls = [];
+
+function buildSlicesDOM() {
+  svg.innerHTML = "";
+  slicePathEls = [];
+  const {total} = computeTotals();
+  const TOTAL_ANGLE = 360 - DATA.length * PAD;
+  let a = 0;
+  DATA.forEach((d, i) => {
+    const v = getEffectiveValue(d);
+    const span = (v / total) * TOTAL_ANGLE;
+    const start = a, end = a + span;
+    a = end + PAD;
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", slicePath(start, end, INNER, OUTER));
+    path.setAttribute("fill", d.color);
+    path.classList.add("slice");
+    path.addEventListener("click", () => toggleItem(i));
+    path.addEventListener("mouseenter", () => { hoverIdx = i; updateSliceStyles(); updateCenter(); });
+    path.addEventListener("mouseleave", () => { hoverIdx = null; updateSliceStyles(); updateCenter(); });
+    svg.appendChild(path);
+    slicePathEls.push(path);
+  });
+}
+
+function updateSliceStyles(){
+  DATA.forEach((d, i) => {
+    const path = slicePathEls[i];
+    if (!path) return;
+    const faded = filterCenter
+      ? d.center !== filterCenter
+      : (hoverIdx !== null && hoverIdx !== i);
+    path.style.opacity = faded ? (filterCenter ? "0.06" : "0.35") : "1";
+    path.setAttribute("stroke", selected.has(i) ? "#fff" : "none");
+    path.setAttribute("stroke-width", selected.has(i) ? "2" : "0");
+  });
+}
+
+// ─── Center label ──────────────────────────────────────────
+const centerLabel = document.getElementById("center-label");
+function updateCenter(){
+  const {total, centerTotals} = computeTotals();
+  const selTotal = [...selected].reduce((s,i)=>s+getEffectiveValue(DATA[i]),0);
+  if(hoverIdx !== null && DATA[hoverIdx] && (!filterCenter || DATA[hoverIdx].center === filterCenter)){
+    const d = DATA[hoverIdx];
+    const v = getEffectiveValue(d);
+    centerLabel.innerHTML = `
+      <div style="font-size:10px;color:${d.color};letter-spacing:1px;margin-bottom:3px">${d.name}</div>
+      <div style="font-size:19px;font-weight:700">${fmt(v)}</div>
+      <div style="font-size:11px;opacity:0.45;margin-top:2px">${pct(v,total)}</div>`;
+  } else if(filterCenter){
+    const c = CENTERS[filterCenter];
+    centerLabel.innerHTML = `
+      <div style="font-size:10px;color:${c.color};letter-spacing:1px;margin-bottom:3px">${c.emoji} ${c.label}</div>
+      <div style="font-size:19px;font-weight:700">${fmt(centerTotals[filterCenter])}</div>
+      <div style="font-size:11px;opacity:0.45;margin-top:2px">${pct(centerTotals[filterCenter],total)}</div>`;
+  } else if(selected.size > 0){
+    centerLabel.innerHTML = `
+      <div style="font-size:9px;letter-spacing:2px;opacity:0.35;margin-bottom:2px">SELECIONADO</div>
+      <div style="font-size:19px;font-weight:700">${fmt(selTotal)}</div>
+      <div style="font-size:10px;opacity:0.4;margin-top:2px">${selected.size} ${selected.size===1?"item":"itens"} · ${pct(selTotal,total)}</div>`;
+  } else {
+    centerLabel.innerHTML = `
+      <div style="font-size:9px;letter-spacing:2px;opacity:0.3;margin-bottom:2px">TOTAL</div>
+      <div style="font-size:19px;font-weight:700">${fmt(total)}</div>
+      <div style="font-size:10px;opacity:0.25;margin-top:3px">/ mês</div>`;
+  }
+}
+
+// ─── FGTS Panel ────────────────────────────────────────────
+const fgtsPanel   = document.getElementById("fgts-panel");
+const fgtsToggle  = document.getElementById("fgts-toggle");
+const fgtsSummary = document.getElementById("fgts-summary");
+const fgtsRowsEl  = document.getElementById("fgts-rows");
+const fgtsGrandEl = document.getElementById("fgts-grand-total");
+
+fgtsToggle.addEventListener("click", () => {
+  fgtsPanelOpen = !fgtsPanelOpen;
+  fgtsPanel.classList.toggle("collapsed", !fgtsPanelOpen);
+  updateFgtsPanel();
+});
+
+function updateFgtsPanel() {
+  const fgtsItems = DATA.filter(d => d.fgts);
+  const grandTotal = fgtsItems.reduce((s,d) => {
+    const p = parseFloat(fgtsPct[d.name]) || 0;
+    return s + d.value * (p / 100);
+  }, 0);
+
+  fgtsSummary.textContent = grandTotal > 0 ? `+ ${fmt(grandTotal)}/mês` : "não configurado";
+
+  fgtsGrandEl.textContent = fmt(grandTotal);
+
+  // Only rebuild rows when open
+  if (!fgtsPanelOpen) return;
+  fgtsRowsEl.innerHTML = "";
+  fgtsItems.forEach(d => {
+    const p = parseFloat(fgtsPct[d.name]) || 0;
+    const amount = d.value * (p / 100);
+    const row = document.createElement("div");
+    row.className = "fgts-row";
+    row.innerHTML = `
+      <span class="fgts-name">${d.name}</span>
+      <span style="opacity:0.35;font-size:10px">${fmt(d.value)}</span>
+      <div class="fgts-controls">
+        <input class="fgts-input" type="number" min="0" max="30" step="0.5"
+          value="${p}" data-name="${d.name}" />
+        <span style="opacity:0.4;font-size:10px">%</span>
+      </div>
+      <span class="fgts-result" data-result="${d.name}">${fmt(amount)}</span>`;
+    fgtsRowsEl.appendChild(row);
+  });
+
+  // Bind inputs
+  fgtsRowsEl.querySelectorAll(".fgts-input").forEach(input => {
+    input.addEventListener("input", () => {
+      const name = input.dataset.name;
+      const val = Math.max(0, Math.min(30, parseFloat(input.value) || 0));
+      fgtsPct[name] = val;
+      const item = DATA.find(d => d.name === name);
+      const amt = item ? item.value * (val / 100) : 0;
+      const resultEl = fgtsRowsEl.querySelector(`[data-result="${name}"]`);
+      if (resultEl) resultEl.textContent = fmt(amt);
+      // Update grand total live without full re-render
+      const newGrand = DATA.filter(d=>d.fgts).reduce((s,d)=>{
+        const pp = parseFloat(fgtsPct[d.name])||0;
+        return s + d.value*(pp/100);
+      },0);
+      fgtsGrandEl.textContent = fmt(newGrand);
+      fgtsSummary.textContent = newGrand > 0 ? `+ ${fmt(newGrand)}/mês` : "não configurado";
+      // Full render to update totals and chart
+      render();
+    });
+  });
+}
+
+// ─── Selection bar ─────────────────────────────────────────
+const selBar  = document.getElementById("sel-bar");
+const selInfo = document.getElementById("sel-info");
+const btnClear= document.getElementById("btn-clear");
+
+function updateSelBar(){
+  const {total} = computeTotals();
+  const selTotal = [...selected].reduce((s,i)=>s+getEffectiveValue(DATA[i]),0);
+  if(selected.size > 0){
+    selBar.style.background = "rgba(255,255,255,0.06)";
+    selBar.style.border = "1px solid rgba(255,255,255,0.13)";
+    selInfo.innerHTML = `
+      <span style="opacity:0.5">${selected.size} ${selected.size===1?"item selecionado":"itens selecionados"} → </span>
+      <span style="font-size:16px;font-weight:700">${fmt(selTotal)}</span>
+      <span style="opacity:0.35;font-size:11px;margin-left:8px">${pct(selTotal,total)} do total</span>`;
+    btnClear.style.display = "inline-block";
+  } else {
+    selBar.style.background = "rgba(255,255,255,0.02)";
+    selBar.style.border = "1px solid rgba(255,255,255,0.04)";
+    selInfo.innerHTML = `<span style="opacity:0.3">Clique nos itens ou fatias para selecionar</span>`;
+    btnClear.style.display = "none";
+  }
+}
+
+function toggleItem(idx){
+  selected.has(idx) ? selected.delete(idx) : selected.add(idx);
+  render();
+}
+function toggleCenter(key){
+  const idxs = DATA.map((d,i) => d.center===key ? i : -1).filter(i=>i>=0);
+  const allSel = idxs.every(i => selected.has(i));
+  idxs.forEach(i => allSel ? selected.delete(i) : selected.add(i));
+  render();
+}
+document.getElementById("btn-all").addEventListener("click", () => { DATA.forEach((_,i) => selected.add(i)); render(); });
+btnClear.addEventListener("click", () => { selected.clear(); render(); });
+
+// ─── Filter buttons ────────────────────────────────────────
+const filterDiv = document.getElementById("filter-btns");
+function buildFilterBtns(){
+  const {centerTotals} = computeTotals();
+  filterDiv.innerHTML = "";
+  Object.entries(CENTERS).forEach(([key, c]) => {
+    const isActive = filterCenter === key;
+    const btn = document.createElement("button");
+    btn.className = "cbtn";
+    btn.textContent = `${c.emoji} ${c.label} · ${fmt(centerTotals[key])}`;
+    btn.style.cssText = `padding:7px 14px;border-radius:20px;font-size:11px;letter-spacing:1px;
+      color:${isActive ? "#0d0d1a" : c.color};
+      background:${isActive ? c.color : c.color+"18"};
+      border:1px solid ${c.color}55;`;
+    btn.addEventListener("click", () => { filterCenter = filterCenter===key ? null : key; render(); });
+    filterDiv.appendChild(btn);
+  });
+}
+
+// ─── Cards grid ────────────────────────────────────────────
+const cardsGrid = document.getElementById("cards-grid");
+function buildCards(){
+  const {total, centerTotals} = computeTotals();
+  cardsGrid.innerHTML = "";
+  Object.entries(CENTERS).forEach(([key, c]) => {
+    const groupItems = DATA.map((d,i) => ({...d,idx:i})).filter(d => d.center===key);
+    const groupTotal = centerTotals[key];
+    const groupSel = groupItems.filter(d => selected.has(d.idx));
+    const groupSelTotal = groupSel.reduce((s,d)=>s+getEffectiveValue(d),0);
+    const allGroupSel = groupItems.every(d => selected.has(d.idx));
+    const isFiltered = filterCenter === key;
+
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.background = isFiltered ? `${c.color}12` : "rgba(255,255,255,0.04)";
+    card.style.border = `1px solid ${isFiltered ? c.color+"44" : "rgba(255,255,255,0.05)"}`;
+
+    const hdr = document.createElement("div");
+    hdr.className = "card-header";
+    hdr.style.borderBottom = `1px solid ${c.color}2a`;
+
+    const centerBtn = document.createElement("button");
+    centerBtn.className = "cbtn";
+    centerBtn.textContent = `${c.emoji} ${c.label}`;
+    centerBtn.style.cssText = `font-size:11px;letter-spacing:2px;text-transform:uppercase;
+      color:${allGroupSel ? "#0d0d1a" : c.color};
+      background:${allGroupSel ? c.color : c.color+"22"};
+      border:1px solid ${c.color}55;
+      padding:3px 10px;border-radius:12px;`;
+    centerBtn.addEventListener("click", () => toggleCenter(key));
+
+    const totDiv = document.createElement("div");
+    totDiv.style.textAlign = "right";
+    totDiv.innerHTML = `<div style="font-size:13px;font-weight:600;color:${c.color}">${fmt(groupTotal)}</div>`
+      + (groupSel.length > 0 ? `<div style="font-size:10px;color:rgba(255,255,255,0.53);margin-top:1px">sel: ${fmt(groupSelTotal)}</div>` : "");
+
+    hdr.appendChild(centerBtn);
+    hdr.appendChild(totDiv);
+    card.appendChild(hdr);
+
+    groupItems.forEach(d => {
+      const isSel = selected.has(d.idx);
+      const v = getEffectiveValue(d);
+      const hasFgts = !!d.fgts;
+      const fgtsAmt = hasFgts ? d.value * ((parseFloat(fgtsPct[d.name])||0)/100) : 0;
+      const row = document.createElement("div");
+      row.className = "item-row";
+      row.style.opacity = isSel ? "1" : "0.55";
+
+      const fgtsBadge = (hasFgts && fgtsAmt > 0)
+        ? `<span class="fgts-badge">+${fmt(fgtsAmt)} FGTS</span>`
+        : (hasFgts ? `<span class="fgts-badge" style="opacity:0.4">FGTS</span>` : "");
+
+      row.innerHTML = `
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="checkbox" style="border:1.5px solid ${isSel ? d.color : "rgba(255,255,255,0.2)"};background:${isSel ? d.color : "transparent"}">
+            ${isSel ? '<span style="font-size:9px;color:#fff;font-weight:900;line-height:1">✓</span>' : ""}
+          </div>
+          <div class="dot" style="background:${d.color}"></div>
+          <span>${d.name}</span>${fgtsBadge}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <span style="opacity:0.35">${pct(v,total)}</span>
+          <span style="font-weight:${isSel?600:400}">${fmt(v)}</span>
+        </div>`;
+      row.addEventListener("click", () => toggleItem(d.idx));
+      card.appendChild(row);
+    });
+
+    cardsGrid.appendChild(card);
+  });
+}
+
+// ─── Total label ───────────────────────────────────────────
+function updateTotalLabel(){
+  const {total} = computeTotals();
+  document.getElementById("total-label").innerHTML =
+    `Total geral: <span style="color:#fff;opacity:1;font-weight:600">${fmt(total)}/mês</span>`;
+}
+
+// ─── Main render ───────────────────────────────────────────
+function render(){
+  buildSlicesDOM();
+  updateSliceStyles();
+  updateCenter();
+  updateSelBar();
+  buildFilterBtns();
+  buildCards();
+  updateTotalLabel();
+  updateFgtsPanel();
+}
+
+render();
+</script>
+</body>
+</html>
